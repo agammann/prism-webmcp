@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- Let first-time users download or import a synthetic snapshot with one read-only tool. Confirm before replacing edits and test the file round trip.
+
 ## 1.0.2
 
 - Publish current dependency, licensed vendored-style, icon and CI changes in matching source and companion distributions; earlier release assets remain immutable.
