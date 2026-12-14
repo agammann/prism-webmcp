@@ -121,3 +121,34 @@ test('desktop and mobile have no horizontal overflow and retain usable report co
   await page.evaluate(() => window.scrollTo(0,0));
   await page.screenshot({ path: 'test-results/prism-mobile.png', fullPage: true });
 });
+
+test('first run imports one synthetic tool and protects edits', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('Checking browser support…', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Runner snapshot', exact: true }).click();
+  const sample = page.getByRole('button', { name: /tiny synthetic snapshot/ });
+  const draft = page.getByLabel('Runner snapshot JSON');
+  const pending = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download synthetic snapshot' }).press('Enter');
+  const file = await pending;
+  expect(file.suggestedFilename()).toBe('prism-synthetic-snapshot.json');
+  const bytes = await readFile(await file.path());
+  await expect(draft).toHaveValue('');
+  await sample.press('Enter');
+  await expect(page.getByTestId('report-context')).toContainText('https://synthetic.example');
+  expect(JSON.parse(await draft.inputValue()).tools).toHaveLength(1);
+  await draft.fill('unfinished');
+  page.once('dialog', dialog => dialog.dismiss());
+  await sample.click();
+  await expect(draft).toHaveValue('unfinished');
+  const second = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download synthetic snapshot' }).click();
+  expect(await readFile(await (await second).path())).toEqual(bytes);
+  await expect(draft).toHaveValue('unfinished');
+  await page.getByLabel('Import snapshot file').setInputFiles({
+    name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
+  });
+  await expect(draft).toHaveValue(bytes.toString());
+  await page.getByRole('button', { name: 'Evaluate runner snapshot' }).click();
+  await expect(page.getByTestId('report-context')).toContainText('https://synthetic.example');
+});

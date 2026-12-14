@@ -58,6 +58,14 @@ function findingTone(state: 'pass' | 'warn' | 'fail') {
   return 'bg-rose-100 text-rose-700';
 }
 
+const syntheticSample = getSampleSnapshot('commerce');
+const syntheticJSON = JSON.stringify({
+  ...syntheticSample,
+  profile: 'commerce',
+  target: 'https://synthetic.example',
+  tools: syntheticSample.tools.slice(0, 1),
+}, null, 2);
+
 function decodeSnapshotFragment(value: string) {
   const normalized = value.replaceAll('-', '+').replaceAll('_', '/');
   const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
@@ -101,7 +109,7 @@ export default function Home() {
     setCustomIntent(intent); setCustomTools(names); setCustomApproval(approval);
     setReport(evaluateSnapshot(contract, imported));
     setReportMeta({ source: 'snapshot', profile: nextProfile, target, contract, capturedAt: imported.capturedAt || '', signature: JSON.stringify([nextProfile, 'snapshot', target, text, contract]) });
-    setImportNotice(`Imported ${imported.tools.length} tools. Evidence is supplied by the snapshot and is not independently verified.`);
+    setImportNotice(`Imported ${imported.tools.length} ${imported.tools.length === 1 ? 'tool' : 'tools'}. Evidence is supplied by the snapshot and is not independently verified.`);
     setError(null);
   }, []);
 
@@ -279,6 +287,20 @@ export default function Home() {
                 </div>
               ) : (
                 <div className="mt-3">
+                  <button
+                    type="button"
+                    className="mb-2 text-xs text-emerald-300 underline"
+                    onClick={() => {
+                      const hasDraft = snapshotText || profile !== 'commerce' || targetUrl !== sampleTargets.commerce ||
+                        customIntent !== profiles.custom.intent || customTools !== 'your_read_tool, your_write_tool' ||
+                        customApproval !== profiles.custom.approvalRule || reportMeta.source === 'snapshot';
+                      if (hasDraft &&
+                        !window.confirm('Replace the current contract, snapshot and report with a synthetic example?')) return;
+                      importSnapshot(syntheticJSON);
+                    }}
+                  >
+                    Import a tiny synthetic snapshot (one read only tool)
+                  </button>
                   <Textarea
                     value={snapshotText}
                     onChange={(event) => setSnapshotText(event.target.value)}
@@ -286,15 +308,23 @@ export default function Home() {
                     aria-label="Runner snapshot JSON"
                     className="max-h-48 min-h-36 resize-y border-white/10 bg-[#050a08] font-mono text-[10px] leading-4 text-emerald-50/75 focus-visible:border-emerald-300/40 focus-visible:ring-emerald-300/10"
                   />
-                  <label className="mt-3 block text-xs text-white/70">Import snapshot file
-                    <input type="file" accept=".json,application/json" className="mt-2 block w-full min-w-0 max-w-full text-[11px]" onChange={async event => {
-                      const file = event.target.files?.[0];
-                      if (!file) return;
-                      try { if (file.size > 1_000_000) throw new Error('Snapshot exceeds the 1 MB limit.'); importSnapshot(await file.text()); }
-                      catch (reason) { setError(reason instanceof Error ? reason.message : 'Import failed.'); }
-                      event.target.value = '';
-                    }} />
-                  </label>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <label htmlFor="snapshot-file" className="text-white/70">Import snapshot file</label>
+                    <a
+                      className="text-emerald-300 underline"
+                      href={`data:application/json;charset=utf-8,${encodeURIComponent(syntheticJSON)}`}
+                      download="prism-synthetic-snapshot.json"
+                    >
+                      Download synthetic snapshot
+                    </a>
+                  </div>
+                  <input id="snapshot-file" type="file" accept=".json,application/json" className="mt-2 block w-full min-w-0 max-w-full text-[11px] text-white/80 file:mr-2 file:rounded file:bg-white/10 file:px-2 file:py-1 file:text-white" onChange={async event => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    try { if (file.size > 1_000_000) throw new Error('Snapshot exceeds the 1 MB limit.'); importSnapshot(await file.text()); }
+                    catch (reason) { setError(reason instanceof Error ? reason.message : 'Import failed.'); }
+                    event.target.value = '';
+                  }} />
                   <p className="mt-2 text-[10px] leading-4 text-white/65">Paste a browser-runner snapshot with <code>runtime</code>, <code>tools</code>, annotations, and behavioral evidence.</p>
                 </div>
               )}
