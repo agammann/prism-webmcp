@@ -68,6 +68,7 @@ export type EvaluationReport = {
   label: 'Strong' | 'Needs proof' | 'Incomplete';
   summary: string;
   toolsFound: number;
+  outcomesEvidenced: number;
   readTools: number;
   writeTools: number;
   unknownTools: number;
@@ -229,7 +230,8 @@ export function evaluateSnapshot(profile: EvaluationProfile, snapshot: RunnerSna
   const reads = tools.filter(tool => tool.annotations?.readOnlyHint === true);
   const writes = tools.filter(tool => tool.annotations?.readOnlyHint === false);
   const unknown = tools.length - reads.length - writes.length;
-  const proof = percent(tools.filter(hasProof).length, tools.length);
+  const outcomesEvidenced = tools.filter(hasProof).length;
+  const proof = percent(outcomesEvidenced, tools.length);
   const discovery = snapshot.runtime?.webmcpAvailable ?? snapshot.runtime?.imperative;
   const runtime = percent([discovery, snapshot.runtime?.topLevelPage, snapshot.runtime?.lifecycleCleanup].filter(value => value === true).length, 3);
   // A reported boundary on any tool is only supporting evidence, never an independent safety certification.
@@ -240,7 +242,7 @@ export function evaluateSnapshot(profile: EvaluationProfile, snapshot: RunnerSna
   const missing = journey.filter(row => row.state === 'fail');
   const findings: EvaluationFinding[] = [
     { state: discovery === true && snapshot.runtime?.topLevelPage === true ? 'pass' : 'warn', title: 'Discovery evidence', detail: `${tools.length} tools supplied. Discovery and top-level status ${discovery === true && snapshot.runtime?.topLevelPage === true ? 'are reported' : 'are not fully reported'}.` },
-    { state: proof === 100 ? 'pass' : 'warn', title: 'Outcome evidence', detail: `${tools.filter(hasProof).length} of ${tools.length} tools have reported outcome evidence. Reads require an assertion; writes require a visible change and read-back from the same run.` },
+    { state: proof === 100 ? 'pass' : 'warn', title: 'Outcome evidence', detail: `${outcomesEvidenced} of ${tools.length} tools have reported outcome evidence. Reads require an assertion; writes require a visible change and read-back from the same run.` },
     { state: annotated === 100 ? 'pass' : 'warn', title: 'Read/write annotations', detail: `${reads.length} read · ${writes.length} write · ${unknown} unknown. Unknown tools are not assumed read-only.` },
     { state: schemas === 100 ? 'pass' : 'warn', title: 'Schema shape', detail: `${tools.filter(validSchema).length} of ${tools.length} schemas declare object inputs and reject extra properties. This is a shape check, not full JSON Schema validation.` },
     { state: approvalFailed ? 'fail' : approvalReported ? 'pass' : 'warn', title: approvalFailed ? 'Approval boundary reported broken' : approvalReported ? 'Approval boundary evidence supplied' : 'Approval boundary unverified', detail: `${profile.approvalRule} Prism cannot infer this from a tool name or the companion confirmation.` },
@@ -251,7 +253,7 @@ export function evaluateSnapshot(profile: EvaluationProfile, snapshot: RunnerSna
   return {
     score, label: complete ? 'Strong' : missing.length || !tools.length || approvalFailed ? 'Incomplete' : 'Needs proof',
     summary: complete ? 'All rubric signals are present in the supplied evidence. Independently verify the task outcome and approval boundary before relying on this result.' : 'Review the missing or unverified signals below. A matching name and a successful call alone do not prove the intended task was completed.',
-    toolsFound: tools.length, readTools: reads.length, writeTools: writes.length, unknownTools: unknown, journey, findings,
+    toolsFound: tools.length, outcomesEvidenced, readTools: reads.length, writeTools: writes.length, unknownTools: unknown, journey, findings,
     dimensions: [
       { name: 'Name coverage', score: coverage, explanation: '30% weight. Expected names or preset aliases present; not semantic task verification.' },
       { name: 'Contract shape', score: Math.round((schemas + annotated) / 2), explanation: '20% weight. Object schema, no extra properties, explicit read/write hints.' },

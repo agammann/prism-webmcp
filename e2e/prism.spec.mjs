@@ -137,6 +137,7 @@ test('first run imports one synthetic tool and protects edits', async ({ page })
   await sample.press('Enter');
   await expect(page.getByTestId('report-context')).toContainText('https://synthetic.example');
   expect(JSON.parse(await draft.inputValue()).tools).toHaveLength(1);
+  await expect(page.locator('.score-card').getByText('1 of 1 outcome evidenced', { exact: true })).toBeVisible();
   await draft.fill('unfinished');
   page.once('dialog', dialog => dialog.dismiss());
   await sample.click();
@@ -163,11 +164,15 @@ test('example puts missing proof before the score and clears it for a complete r
   await expect(gaps).toContainText('manage_cart');
   await expect(gaps).toContainText('3 of 4 tools');
   await expect(gaps).toContainText('visible change and read-back from the same run');
-  await expect(page.locator('.score-card')).toContainText('94');
+  const scoreCard = page.locator('.score-card');
+  await expect(scoreCard).toContainText('94');
+  await expect(scoreCard).toContainText('Needs proof');
+  await expect(scoreCard.getByText('3 of 4 outcomes evidenced', { exact: true })).toBeVisible();
   expect(await gaps.evaluate(node => node.getBoundingClientRect().bottom <= document.querySelector('.score-card').getBoundingClientRect().top)).toBe(true);
   await page.locator('#profile').selectOption('operations');
   await expect(gaps).toContainText('manage_cart');
   await run.click();
-  await expect(page.locator('.score-card')).toContainText('Strong');
+  await expect(scoreCard).toContainText('Strong');
+  await expect(scoreCard.getByText('4 of 4 outcomes evidenced', { exact: true })).toBeVisible();
   await expect(gaps).toHaveCount(0);
 });

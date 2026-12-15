@@ -388,6 +388,9 @@ export default function Home() {
               </div>
               <Badge className={report.label === 'Strong' ? 'bg-emerald-100 text-emerald-800' : report.label === 'Incomplete' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}>{report.label}</Badge>
             </div>
+            <p className="mt-2 text-sm font-medium">
+              {report.outcomesEvidenced} of {report.toolsFound} {report.toolsFound === 1 ? 'outcome' : 'outcomes'} evidenced
+            </p>
             <div className="mt-6 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-emerald-500 transition-[width] duration-500" style={{ width: `${report.score}%` }} /></div>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">{gaps.length ? 'A matching name and a successful call alone do not prove the intended task was completed.' : report.summary}</p>
             <a href="#dimensions" className="mt-6 flex w-full items-center justify-between border-t pt-4 text-sm font-medium">See scoring evidence <ChevronRight className="size-4" /></a>
