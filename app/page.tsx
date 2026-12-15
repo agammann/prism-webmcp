@@ -363,8 +363,8 @@ export default function Home() {
           <Button variant="outline" className="mt-3" onClick={downloadReport}>Download report JSON</Button>
         </div>
         {gaps.length > 0 && (
-          <section aria-labelledby="evidence-gaps" className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950 [overflow-wrap:anywhere]">
-            <h3 id="evidence-gaps" className="flex items-center gap-2 font-semibold">
+          <section id="evidence-gaps" tabIndex={-1} aria-labelledby="evidence-gaps-title" className="mb-4 scroll-mt-20 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950 [overflow-wrap:anywhere]">
+            <h3 id="evidence-gaps-title" className="flex items-center gap-2 font-semibold">
               <CircleAlert className="size-4 shrink-0" /> Missing or unverified evidence
             </h3>
             {weakTools.length > 0 && (
@@ -392,7 +392,14 @@ export default function Home() {
               {report.outcomesEvidenced} of {report.toolsFound} {report.toolsFound === 1 ? 'outcome' : 'outcomes'} evidenced
             </p>
             <div className="mt-6 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-emerald-500 transition-[width] duration-500" style={{ width: `${report.score}%` }} /></div>
-            <p className="mt-4 text-sm leading-6 text-muted-foreground">{gaps.length ? 'A matching name and a successful call alone do not prove the intended task was completed.' : report.summary}</p>
+            <p className="mt-4 text-sm leading-6 text-muted-foreground">
+              {gaps.length ? 'A matching name and a successful call alone do not prove the intended task was completed.' : report.summary}
+              {gaps.length > 0 && weakTools.length > 0 && (
+                <a href="#evidence-gaps" className="mt-2 block w-fit font-medium text-primary underline underline-offset-4 [overflow-wrap:anywhere]">
+                  See missing outcome evidence{weakTools.length === 1 && <> for <code>{weakTools[0]}</code></>}
+                </a>
+              )}
+            </p>
             <a href="#dimensions" className="mt-6 flex w-full items-center justify-between border-t pt-4 text-sm font-medium">See scoring evidence <ChevronRight className="size-4" /></a>
           </article>
 
