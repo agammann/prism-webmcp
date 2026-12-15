@@ -152,3 +152,22 @@ test('first run imports one synthetic tool and protects edits', async ({ page })
   await page.getByRole('button', { name: 'Evaluate runner snapshot' }).click();
   await expect(page.getByTestId('report-context')).toContainText('https://synthetic.example');
 });
+
+test('example puts missing proof before the score and clears it for a complete report', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('Checking browser support…', { exact: true })).toHaveCount(0);
+  const run = page.getByRole('button', { name: 'Run purpose-aware example' });
+  await run.click();
+  await expect(page.locator('#report')).toBeFocused();
+  const gaps = page.getByRole('region', { name: 'Missing or unverified evidence' });
+  await expect(gaps).toContainText('manage_cart');
+  await expect(gaps).toContainText('3 of 4 tools');
+  await expect(gaps).toContainText('visible change and read-back from the same run');
+  await expect(page.locator('.score-card')).toContainText('94');
+  expect(await gaps.evaluate(node => node.getBoundingClientRect().bottom <= document.querySelector('.score-card').getBoundingClientRect().top)).toBe(true);
+  await page.locator('#profile').selectOption('operations');
+  await expect(gaps).toContainText('manage_cart');
+  await run.click();
+  await expect(page.locator('.score-card')).toContainText('Strong');
+  await expect(gaps).toHaveCount(0);
+});

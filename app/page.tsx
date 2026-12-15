@@ -149,6 +149,8 @@ export default function Home() {
     setReportMeta({ source: 'sample', profile: 'commerce', target: sampleTargets.commerce, contract: profiles.commerce, capturedAt: '', signature: JSON.stringify(['commerce', 'sample', sampleTargets.commerce, '', profiles.commerce]) });
     setError(null); setImportNotice(null);
   };
+  const gaps = report.findings.filter(finding => finding.state !== 'pass');
+  const weakTools = report.journey.filter(row => row.state === 'warn').map(row => row.tool);
   const latestReport = { ...report, source: reportMeta.source, profile: reportMeta.profile, target: reportMeta.target, contract: reportMeta.contract, capturedAt: reportMeta.capturedAt, stale };
   const downloadReport = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify({ reportVersion: 1, ...latestReport, limitation: 'Rubric over supplied evidence; no independent task or approval verification.' }, null, 2)], { type: 'application/json' }));
@@ -333,7 +335,7 @@ export default function Home() {
             {error && <p role="alert" className="mt-3 text-xs text-rose-300">{error}</p>}
             {importNotice && <output className="mt-3 block rounded-lg border border-emerald-200/15 bg-emerald-200/[0.06] px-3 py-2 text-xs text-emerald-100">{importNotice}</output>}
 
-            <Button size="lg" className="mt-5 h-11 w-full bg-emerald-300 text-[#07110e] hover:bg-emerald-200" onClick={() => { try { runEvaluation(); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Evaluation failed.'); } }}>
+            <Button size="lg" className="mt-5 h-11 w-full bg-emerald-300 text-[#07110e] hover:bg-emerald-200" onClick={() => { try { runEvaluation(); document.getElementById('report')?.focus(); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Evaluation failed.'); } }}>
               <Play className="size-4 fill-current" />
               {sourceMode === 'sample' ? 'Run purpose-aware example' : 'Evaluate runner snapshot'}
               <ArrowRight className="ml-auto size-4" />
@@ -342,11 +344,11 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="report" className="mx-auto max-w-[1500px] scroll-mt-20 px-5 py-8 lg:px-8 lg:py-10">
+      <section id="report" tabIndex={-1} aria-labelledby="report-title" className="mx-auto max-w-[1500px] scroll-mt-20 px-5 py-8 lg:px-8 lg:py-10">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground"><Gauge className="size-4" /> {reportMeta.source === 'sample' ? 'Example evaluation · synthetic evidence' : 'Snapshot evaluation · supplied evidence'}</div>
-            <h2 className="mt-2 text-2xl font-semibold tracking-[-0.035em]">A score that explains what “good” means</h2>
+            <h2 id="report-title" className="mt-2 text-2xl font-semibold tracking-[-0.035em]">Evaluation report</h2>
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className="size-2 rounded-full bg-emerald-400" /> Report contract: {reportMeta.contract.label}</div>
         </div>
@@ -360,6 +362,23 @@ export default function Home() {
           {stale && <output className="mt-3 font-medium text-amber-700">Setup changed. Run evaluation to refresh this report.</output>}
           <Button variant="outline" className="mt-3" onClick={downloadReport}>Download report JSON</Button>
         </div>
+        {gaps.length > 0 && (
+          <section aria-labelledby="evidence-gaps" className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950 [overflow-wrap:anywhere]">
+            <h3 id="evidence-gaps" className="flex items-center gap-2 font-semibold">
+              <CircleAlert className="size-4 shrink-0" /> Missing or unverified evidence
+            </h3>
+            {weakTools.length > 0 && (
+              <p className="mt-2">Check outcome proof for <code>{weakTools.join(', ')}</code>.</p>
+            )}
+            <ul className="mt-2 space-y-2">
+              {gaps.map(finding => (
+                <li key={finding.title}>
+                  <strong className="font-medium">{finding.title}</strong> — {finding.detail}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <div className="grid gap-4 xl:grid-cols-[290px_minmax(0,1.35fr)_minmax(340px,.9fr)]">
           <article className="score-card rounded-2xl border bg-card p-5">
             <div className="flex items-start justify-between">
@@ -370,7 +389,7 @@ export default function Home() {
               <Badge className={report.label === 'Strong' ? 'bg-emerald-100 text-emerald-800' : report.label === 'Incomplete' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}>{report.label}</Badge>
             </div>
             <div className="mt-6 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-emerald-500 transition-[width] duration-500" style={{ width: `${report.score}%` }} /></div>
-            <p className="mt-4 text-sm leading-6 text-muted-foreground">{report.summary}</p>
+            <p className="mt-4 text-sm leading-6 text-muted-foreground">{gaps.length ? 'A matching name and a successful call alone do not prove the intended task was completed.' : report.summary}</p>
             <a href="#dimensions" className="mt-6 flex w-full items-center justify-between border-t pt-4 text-sm font-medium">See scoring evidence <ChevronRight className="size-4" /></a>
           </article>
 
@@ -392,11 +411,12 @@ export default function Home() {
 
           <article className="min-w-0 rounded-2xl border bg-card p-5">
             <div className="flex items-center justify-between">
-              <div><p className="text-sm font-semibold">Evidence findings</p><p className="mt-1 text-xs text-muted-foreground">Checks are tied to the declared contract.</p></div>
+              <div><p className="text-sm font-semibold">Evidence supplied</p><p className="mt-1 text-xs text-muted-foreground">Checks against the declared contract.</p></div>
               <ShieldCheck className="size-5 text-emerald-600" />
             </div>
             <div className="mt-5 divide-y">
-              {report.findings.map((finding) => (
+              {gaps.length === report.findings.length && <p className="text-sm">No checks passed.</p>}
+              {report.findings.filter(finding => finding.state === 'pass').map((finding) => (
                 <div key={finding.title} className="flex gap-3 py-4 first:pt-0 last:pb-0">
                   <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full ${findingTone(finding.state)}`}>{findingIcon(finding.state)}</span>
                   <div><p className="text-sm font-medium leading-5">{finding.title}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{finding.detail}</p></div>
