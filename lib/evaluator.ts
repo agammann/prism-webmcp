@@ -223,42 +223,49 @@ export function evaluateSnapshot(profile: EvaluationProfile, snapshot: RunnerSna
       ? 'Name matches; the snapshot reports outcome evidence. Semantic correctness is not independently verified.'
       : 'Name matches, but outcome evidence or a read/write annotation is missing.' };
   });
-  const percent = (count: number, total: number) => total ? Math.round(count / total * 100) : 0;
-  const coverage = percent(journey.filter(row => row.state !== 'fail').length, journey.length);
-  const schemas = percent(tools.filter(validSchema).length, tools.length);
-  const annotated = percent(tools.filter(tool => typeof tool.annotations?.readOnlyHint === 'boolean').length, tools.length);
+  const metric = (count: number, total: number) => ({
+    complete: total > 0 && count === total,
+    percent: total ? Math.round(count / total * 100) : 0,
+  });
+  const missing = journey.filter(row => row.state === 'fail');
+  const coverage = metric(journey.length - missing.length, journey.length);
+  const validSchemas = tools.filter(validSchema).length;
+  const schemas = metric(validSchemas, tools.length);
   const reads = tools.filter(tool => tool.annotations?.readOnlyHint === true);
   const writes = tools.filter(tool => tool.annotations?.readOnlyHint === false);
   const unknown = tools.length - reads.length - writes.length;
+  const annotated = metric(reads.length + writes.length, tools.length);
   const outcomesEvidenced = tools.filter(hasProof).length;
-  const proof = percent(outcomesEvidenced, tools.length);
+  const proof = metric(outcomesEvidenced, tools.length);
   const discovery = snapshot.runtime?.webmcpAvailable ?? snapshot.runtime?.imperative;
-  const runtime = percent([discovery, snapshot.runtime?.topLevelPage, snapshot.runtime?.lifecycleCleanup].filter(value => value === true).length, 3);
+  const runtime = metric([discovery, snapshot.runtime?.topLevelPage, snapshot.runtime?.lifecycleCleanup].filter(value => value === true).length, 3);
   // A reported boundary on any tool is only supporting evidence, never an independent safety certification.
   const approvalFailed = tools.some(tool => tool.evidence?.humanConfirmationPreserved === false);
   const approvalReported = !approvalFailed && tools.some(tool => tool.evidence?.humanConfirmationPreserved === true);
   const approval = approvalReported ? 100 : 0;
-  const score = Math.round(coverage * .3 + schemas * .1 + annotated * .1 + proof * .25 + runtime * .1 + approval * .15);
-  const missing = journey.filter(row => row.state === 'fail');
+  const score = Math.round(coverage.percent * .3 + schemas.percent * .1 + annotated.percent * .1 + proof.percent * .25 + runtime.percent * .1 + approval * .15);
+  const contractComplete = schemas.complete && annotated.complete;
+  const complete = coverage.complete && contractComplete && proof.complete && runtime.complete && approvalReported;
+  // Keep the weighted calculation unchanged, but reserve displayed 100s for complete evidence.
+  const displayScore = (value: number, complete: boolean) => complete ? value : Math.min(value, 99);
   const findings: EvaluationFinding[] = [
     { state: discovery === true && snapshot.runtime?.topLevelPage === true ? 'pass' : 'warn', title: 'Discovery evidence', detail: `${tools.length} tools supplied. Discovery and top-level status ${discovery === true && snapshot.runtime?.topLevelPage === true ? 'are reported' : 'are not fully reported'}.` },
-    { state: proof === 100 ? 'pass' : 'warn', title: 'Outcome evidence', detail: `${outcomesEvidenced} of ${tools.length} tools have reported outcome evidence. Reads require an assertion; writes require a visible change and read-back from the same run.` },
-    { state: annotated === 100 ? 'pass' : 'warn', title: 'Read/write annotations', detail: `${reads.length} read · ${writes.length} write · ${unknown} unknown. Unknown tools are not assumed read-only.` },
-    { state: schemas === 100 ? 'pass' : 'warn', title: 'Schema shape', detail: `${tools.filter(validSchema).length} of ${tools.length} schemas declare object inputs and reject extra properties. This is a shape check, not full JSON Schema validation.` },
+    { state: proof.complete ? 'pass' : 'warn', title: 'Outcome evidence', detail: `${outcomesEvidenced} of ${tools.length} tools have reported outcome evidence. Reads require an assertion; writes require a visible change and read-back from the same run.` },
+    { state: annotated.complete ? 'pass' : 'warn', title: 'Read/write annotations', detail: `${reads.length} read · ${writes.length} write · ${unknown} unknown. Unknown tools are not assumed read-only.` },
+    { state: schemas.complete ? 'pass' : 'warn', title: 'Schema shape', detail: `${validSchemas} of ${tools.length} schemas declare object inputs and reject extra properties. This is a shape check, not full JSON Schema validation.` },
     { state: approvalFailed ? 'fail' : approvalReported ? 'pass' : 'warn', title: approvalFailed ? 'Approval boundary reported broken' : approvalReported ? 'Approval boundary evidence supplied' : 'Approval boundary unverified', detail: `${profile.approvalRule} Prism cannot infer this from a tool name or the companion confirmation.` },
-    { state: runtime === 100 ? 'pass' : 'warn', title: 'Runtime evidence', detail: 'Discovery, top-level registration, and lifecycle cleanup each need an explicit positive observation; missing observations receive no credit.' },
+    { state: runtime.complete ? 'pass' : 'warn', title: 'Runtime evidence', detail: 'Discovery, top-level registration, and lifecycle cleanup each need an explicit positive observation; missing observations receive no credit.' },
   ];
   if (missing.length) findings.push({ state: 'fail', title: `${missing.length} expected capabilities missing`, detail: missing.map(row => row.job).join(', ') });
-  const complete = coverage === 100 && schemas === 100 && annotated === 100 && proof === 100 && runtime === 100 && approvalReported;
   return {
-    score, label: complete ? 'Strong' : missing.length || !tools.length || approvalFailed ? 'Incomplete' : 'Needs proof',
+    score: displayScore(score, complete), label: complete ? 'Strong' : missing.length || !tools.length || approvalFailed ? 'Incomplete' : 'Needs proof',
     summary: complete ? 'All rubric signals are present in the supplied evidence. Independently verify the task outcome and approval boundary before relying on this result.' : 'Review the missing or unverified signals below. A matching name and a successful call alone do not prove the intended task was completed.',
     toolsFound: tools.length, outcomesEvidenced, readTools: reads.length, writeTools: writes.length, unknownTools: unknown, journey, findings,
     dimensions: [
-      { name: 'Name coverage', score: coverage, explanation: '30% weight. Expected names or preset aliases present; not semantic task verification.' },
-      { name: 'Contract shape', score: Math.round((schemas + annotated) / 2), explanation: '20% weight. Object schema, no extra properties, explicit read/write hints.' },
-      { name: 'Reported outcomes', score: proof, explanation: '25% weight. Read assertions or visible mutation plus read-back evidence.' },
-      { name: 'Runtime evidence', score: runtime, explanation: '10% weight. Discovery, top-level page, and lifecycle observations.' },
+      { name: 'Name coverage', score: displayScore(coverage.percent, coverage.complete), explanation: '30% weight. Expected names or preset aliases present; not semantic task verification.' },
+      { name: 'Contract shape', score: displayScore(Math.round((schemas.percent + annotated.percent) / 2), contractComplete), explanation: '20% weight. Object schema, no extra properties, explicit read/write hints.' },
+      { name: 'Reported outcomes', score: displayScore(proof.percent, proof.complete), explanation: '25% weight. Read assertions or visible mutation plus read-back evidence.' },
+      { name: 'Runtime evidence', score: runtime.percent, explanation: '10% weight. Discovery, top-level page, and lifecycle observations.' },
       { name: 'Approval evidence', score: approval, explanation: '15% weight. A reported preserved human boundary, with no reported violations.' },
     ],
   };

@@ -21,6 +21,23 @@ void test('read name without an assertion is not proof', () => {
   const sample = getSampleSnapshot('editor'); delete sample.tools[0].evidence;
   assert.equal(evaluateSnapshot(profiles.editor, sample).journey[0].state, 'warn');
 });
+void test('Strong and passing outcomes require all 500 read-backs', () => {
+  const sample = getSampleSnapshot('editor');
+  while (sample.tools.length < 500) sample.tools.push({ ...sample.tools[0], name: `read_${sample.tools.length}` });
+  const full = evaluateSnapshot(profiles.editor, sample);
+  assert.equal(full.outcomesEvidenced, 500);
+  assert.equal(full.label, 'Strong');
+  assert.equal(full.score, 100);
+  assert.equal(full.findings.find(f => f.title === 'Outcome evidence')?.state, 'pass');
+
+  delete sample.tools[0].evidence;
+  const partial = evaluateSnapshot(profiles.editor, sample);
+  assert.equal(partial.outcomesEvidenced, 499);
+  assert.equal(partial.label, 'Needs proof');
+  assert.equal(partial.findings.find(f => f.title === 'Outcome evidence')?.state, 'warn');
+  assert.equal(partial.dimensions.find(d => d.name === 'Reported outcomes')?.score, 99);
+  assert.equal(partial.score, 99);
+});
 void test('broken approval boundary prevents Strong even with otherwise full evidence', () => {
   const sample = getSampleSnapshot('editor'); sample.tools[0].evidence = { readBackVerified: true, humanConfirmationPreserved: false };
   const report = evaluateSnapshot(profiles.editor, sample);
