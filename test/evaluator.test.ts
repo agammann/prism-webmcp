@@ -123,3 +123,9 @@ void test('accepts unknown runtime fields and nullable observations without inve
   assert.equal(evaluateSnapshot(profiles.commerce, snapshot).score, 0);
 });
 void test('rejects oversized snapshots', () => assert.throws(() => parseSnapshot(' '.repeat(1_000_001)), /limit/));
+void test('the snapshot limit counts UTF-8 bytes', () => {
+  const raw = JSON.stringify({ tools: [], target: 'é' });
+  const exact = raw + ' '.repeat(1_000_000 - Buffer.byteLength(raw));
+  assert.doesNotThrow(() => parseSnapshot(exact));
+  assert.throws(() => parseSnapshot(exact + ' '), /limit/);
+});

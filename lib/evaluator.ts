@@ -284,7 +284,7 @@ function optionalBooleans(value: Record<string, unknown>, keys: string[], label:
   for (const key of keys) if (value[key] !== undefined && !(nullable && value[key] === null) && typeof value[key] !== 'boolean') throw new Error(`${label}.${key} must be a boolean${nullable ? ' or null' : ''}.`);
 }
 export function parseSnapshot(value: string): RunnerSnapshot {
-  if (value.length > 1_000_000) throw new Error('Snapshot exceeds the 1 MB text limit.');
+  if (value.length > 1_000_000 || new TextEncoder().encode(value).length > 1_000_000) throw new Error('Snapshot exceeds the 1 MB text limit.');
   const snapshot = record(JSON.parse(value) as unknown, 'Snapshot');
   if (snapshot.schemaVersion !== undefined && snapshot.schemaVersion !== 1) throw new Error('Only snapshot schemaVersion 1 is supported.');
   optionalStrings(snapshot, ['target', 'capturedAt', 'profile'], 'Snapshot');
