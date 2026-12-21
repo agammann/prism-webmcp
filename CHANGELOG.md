@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4
+
+- Highlight missing evidence and show the number of tools with reported outcomes. Reserve 100 and Strong for complete evidence, even with 499 of 500 outcomes verified.
+- Distinguish non-Latin tool names, preserve imported JSON and explicitly empty expected tool lists, and keep the Commerce sample timestamp on startup and reset.
+- Move focus to the report after a manual evaluation.
+
 ## 1.0.3
 
 - Let first-time users download or import a synthetic snapshot with one read-only tool. Confirm before replacing edits and test the file round trip.

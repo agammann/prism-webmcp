@@ -12,7 +12,7 @@ Keep old source and extension folders when upgrading. Save snapshots and reports
 
 The source is MIT licensed; dependencies keep their own licenses. Hosted delivery requires a separate check against the exact published source.
 
-Source and companion 1.0.3 preserve schema version 1 and the selected-call privacy
+Source and companion 1.0.4 preserve schema version 1 and the selected-call privacy
 and confirmation rules. Collector provenance now identifies the actual installed
 extension version, obtained in its popup context rather than the target page.
 

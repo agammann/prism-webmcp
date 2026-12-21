@@ -67,6 +67,17 @@ test('import preserves custom contract and changing profile keeps JSON and marks
   expect((await call(page, 'get_latest_evaluation')).source).toBe('snapshot');
   expect(errors).toEqual([]);
 });
+test('an explicitly empty expected list does not turn observed tools into requirements', async ({ page }) => {
+  await mockWebMCP(page); await page.goto('/');
+  await expect(page.getByText('Checking browser support…', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Runner snapshot', exact: true }).click();
+  const raw = JSON.stringify({ ...snapshot, contract: { ...snapshot.contract, expectedTools: [] } });
+  await page.getByLabel('Import snapshot file').setInputFiles({ name: 'empty.json', mimeType: 'application/json', buffer: Buffer.from(raw) });
+  await expect(page.getByLabel('Runner snapshot JSON')).toHaveValue(raw);
+  await expect(page.locator('#custom-tools')).toHaveValue('');
+  expect((await call(page, 'get_latest_evaluation')).journey).toEqual([]);
+  await expect(page.locator('#evidence-gaps')).toContainText('No expected tools');
+});
 test('agent reads real custom fields and evaluates actual snapshot without re-registering', async ({ page }) => {
   await mockWebMCP(page); await page.goto('/'); await importFile(page);
   const registrations = await page.evaluate(() => window.registrationCount);

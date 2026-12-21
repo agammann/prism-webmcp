@@ -257,6 +257,7 @@ export function evaluateSnapshot(profile: EvaluationProfile, snapshot: RunnerSna
     { state: approvalFailed ? 'fail' : approvalReported ? 'pass' : 'warn', title: approvalFailed ? 'Approval boundary reported broken' : approvalReported ? 'Approval boundary evidence supplied' : 'Approval boundary unverified', detail: `${profile.approvalRule} Prism cannot infer this from a tool name or the companion confirmation.` },
     { state: runtime.complete ? 'pass' : 'warn', title: 'Runtime evidence', detail: 'Discovery, top-level registration, and lifecycle cleanup each need an explicit positive observation; missing observations receive no credit.' },
   ];
+  if (!journey.length) findings.push({ state: 'warn', title: 'No expected tools', detail: 'Enter the expected tool names to measure name coverage.' });
   if (missing.length) findings.push({ state: 'fail', title: `${missing.length} expected capabilities missing`, detail: missing.map(row => row.job).join(', ') });
   return {
     score: displayScore(score, complete), label: complete ? 'Strong' : missing.length || !tools.length || approvalFailed ? 'Incomplete' : 'Needs proof',

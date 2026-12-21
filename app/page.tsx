@@ -105,7 +105,7 @@ export default function Home() {
     const imported = parseSnapshot(raw);
     const nextProfile = imported.contract || !imported.profile ? 'custom' : imported.profile;
     const intent = imported.contract?.intent || profiles[nextProfile].intent;
-    const names = imported.contract?.expectedTools?.join(', ') || imported.tools.map(tool => tool.name).join(', ');
+    const names = imported.contract?.expectedTools?.join(', ') ?? imported.tools.map(tool => tool.name).join(', ');
     const approval = imported.contract?.approvalRule || profiles[nextProfile].approvalRule;
     const contract = nextProfile === 'custom' ? makeCustomProfile(intent, names, approval) : profiles[nextProfile];
     const target = imported.target || 'Unspecified target';
