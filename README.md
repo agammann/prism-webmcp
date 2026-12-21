@@ -1,6 +1,6 @@
 # Prism
 
-**Inspect the evidence behind a WebMCP tool contract.**
+[**Did the cart actually change?**](https://prism.alx21.chatgpt.site/#report) In the synthetic Commerce report, only **3 of 4** tools have evidence of their outcome. `manage_cart` has neither a visible change nor a follow-up read to confirm the update.
 
 [Use Prism](https://prism.alx21.chatgpt.site/) · [Download v1](https://github.com/agammann/prism-webmcp/releases/tag/v1.0.3)
 
