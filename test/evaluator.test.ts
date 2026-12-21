@@ -56,6 +56,54 @@ void test('distinct non-Latin tool names do not satisfy the same capability', ()
   const snapshot = parseSnapshot(JSON.stringify({ tools: [{ name: 'read_商品', description: 'Read product' }] }));
   assert.equal(evaluateSnapshot(profile, snapshot).journey[0].state, 'fail');
 });
+function evaluateNames(expected: string, ...names: string[]) {
+  const profile = makeCustomProfile('Read inventory', expected, 'Review changes');
+  const snapshot = parseSnapshot(JSON.stringify({
+    runtime: { webmcpAvailable: true, topLevelPage: true, lifecycleCleanup: true },
+    tools: names.map(name => ({
+      name, description: 'Read inventory', inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      annotations: { readOnlyHint: true }, evidence: { readBackVerified: true, humanConfirmationPreserved: true },
+    })),
+  }));
+  return evaluateSnapshot(profile, snapshot);
+}
+
+void test('a verified read of a different symbol cannot earn Strong', () => {
+  const report = evaluateNames('read_🍎', 'read_🍏');
+  assert.equal(report.journey[0].tool, null);
+  assert.equal(report.journey[0].state, 'fail');
+  assert.equal(report.label, 'Incomplete');
+  assert.equal(report.score, 70);
+  assert.equal(report.outcomesEvidenced, 1);
+});
+void test('symbol names need separate tools and can coexist in one snapshot', () => {
+  const expected = 'read_🍎, read_🍏';
+  const partial = evaluateNames(expected, 'read_🍏');
+  assert.deepEqual(partial.journey.map(row => row.tool), [null, 'read_🍏']);
+  assert.equal(partial.label, 'Incomplete');
+  const full = evaluateNames(expected, 'read_🍏', 'read_🍎');
+  assert.deepEqual(full.journey.map(row => row.tool), ['read_🍎', 'read_🍏']);
+  assert.equal(full.label, 'Strong');
+});
+void test('mixed letters, digits and symbols remain significant, including emoji joiners', () => {
+  for (const other of ['在庫2_€', '在庫3_¥', '商品2_¥', '在庫2']) {
+    assert.equal(evaluateNames('在庫2_¥', other).journey[0].state, 'fail');
+  }
+  assert.equal(evaluateNames('read_👩‍💻', 'read_👩💻').journey[0].state, 'fail');
+});
+void test('case, NFC and separators still match without counting a tool twice', () => {
+  assert.equal(evaluateNames('Café 42', 'CAFE\u0301-42').label, 'Strong');
+  const report = evaluateNames('read stock, read-stock', 'read_stock');
+  assert.equal(report.journey.filter(row => row.state === 'pass').length, 1);
+  assert.equal(report.label, 'Incomplete');
+  assert.throws(() => evaluateNames('café', 'Café', 'Cafe\u0301'), /Duplicate or ambiguous/);
+});
+void test('built-in aliases still match across spaces and hyphens', () => {
+  const sample = getSampleSnapshot('operations');
+  sample.tools[0].name = 'List Tasks';
+  sample.tools[1].name = 'get-task';
+  assert.equal(evaluateSnapshot(profiles.operations, sample).label, 'Strong');
+});
 void test('sample objects are isolated across callers', () => {
   const sample = getSampleSnapshot('editor'); sample.tools.length = 0;
   assert.equal(getSampleSnapshot('editor').tools.length, 4);

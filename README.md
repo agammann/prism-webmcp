@@ -2,7 +2,7 @@
 
 [**Did the cart actually change?**](https://prism.alx21.chatgpt.site/#report) In the synthetic Commerce report, only **3 of 4** tools have evidence of their outcome. `manage_cart` has neither a visible change nor a follow-up read to confirm the update.
 
-[Use Prism](https://prism.alx21.chatgpt.site/) · [Download v1](https://github.com/agammann/prism-webmcp/releases/tag/v1.0.4)
+[Use Prism](https://prism.alx21.chatgpt.site/) · [Download v1](https://github.com/agammann/prism-webmcp/releases/tag/v1.0.5)
 
 Prism is a free, browser-based tool for comparing the capabilities you expect with a snapshot of a page's WebMCP tools. It shows missing tool names, incomplete schemas and annotations, missing outcome evidence, and an unverified human approval boundary. Use it to decide what to test or repair next.
 
@@ -12,7 +12,7 @@ No account or API key is needed. The dashboard evaluates JSON locally. It does n
 
 1. Open Prism and run a built-in Commerce, Operations, or Editor example. Examples always remain labeled **synthetic evidence**.
 2. Select **Runner snapshot** to paste JSON, or import a JSON file. A file or companion-link import restores its declared contract; pasted JSON is evaluated against the contract currently selected in the form.
-3. Use **Custom contract** for your actual task, tool names, and human approval rule. Changing a profile preserves imported JSON. Changes to the setup mark the previous report stale.
+3. Use **Custom contract** for your actual task, tool names, and human approval rule. Changing a profile preserves imported JSON. The text area displays CRLF line endings as LF without changing JSON values or the original file. Changes to the setup mark the previous report stale.
 4. Choose **Evaluate runner snapshot** and review every finding. The report identifies its source, target, exact contract, and supplied timestamp.
 5. Choose **Download report JSON** to save the report, including provenance and whether it is stale. Keep your original snapshot separately for reruns.
 
@@ -55,7 +55,7 @@ Exports omit raw inputs, outputs, error text, assertion text, and URL query/frag
 }
 ```
 
-Evidence flags must be actual booleans. Omit unobserved evidence; do not set it to `true` merely because a call returned. `false` means a negative observation, particularly for `humanConfirmationPreserved`. Runtime observations may be `null` when unknown. Schema version 1 and legacy snapshots without a version are accepted, up to 500 tools and 1 MB of text. Duplicate or ambiguously normalized names are rejected.
+Evidence flags must be actual booleans. Omit unobserved evidence; do not set it to `true` merely because a call returned. `false` means a negative observation, particularly for `humanConfirmationPreserved`. Runtime observations may be `null` when unknown. Schema version 1 and legacy snapshots without a version are accepted, up to 500 tools and 1 MB of text. Duplicate or ambiguously normalized names are rejected. Matching ignores case, normalizes Unicode to NFC and treats spaces, underscores, dashes, dots, slashes and colons as separators. Symbols such as 🍎 and 🍏 remain distinct. Each observed tool can satisfy only one expected capability.
 
 ## How scoring works
 
@@ -90,12 +90,12 @@ WebMCP remains experimental. Chrome 154 requires the WebMCP feature flag, or `--
 
 Requires Node.js 24 or newer and pnpm 11.19.0. No database, account, hosted-model credential or environment file is required.
 
-For the pinned v1 delivery, download `prism_1.0.4_source.zip` and `SHA256SUMS` from the [v1.0.4 release](https://github.com/agammann/prism-webmcp/releases/tag/v1.0.4). Verify the ZIP hash with `sha256sum` or PowerShell `Get-FileHash`, compare it with the matching line in SHA256SUMS, and extract into a new folder. From its `prism-1.0.4` directory, run `pnpm install --frozen-lockfile`, `pnpm build`, then `pnpm start`. Open the printed localhost URL. Keep that folder for rollback.
+For the pinned v1 delivery, download `prism_1.0.5_source.zip` and `SHA256SUMS` from the [v1.0.5 release](https://github.com/agammann/prism-webmcp/releases/tag/v1.0.5). Verify the ZIP hash with `sha256sum` or PowerShell `Get-FileHash`, compare it with the matching line in SHA256SUMS, and extract into a new folder. From its `prism-1.0.5` directory, run `pnpm install --frozen-lockfile`, `pnpm build`, then `pnpm start`. Open the printed localhost URL. Keep that folder for rollback.
 
 For source development:
 
 ```sh
-git clone --branch v1.0.4 --depth 1 https://github.com/agammann/prism-webmcp.git
+git clone --branch v1.0.5 --depth 1 https://github.com/agammann/prism-webmcp.git
 cd prism-webmcp
 pnpm install --frozen-lockfile
 pnpm dev

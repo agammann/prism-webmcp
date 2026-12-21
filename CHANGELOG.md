@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5
+
+- Keep symbols distinct in tool names and count each observed tool toward at most one expected capability. This prevents a false Strong rating when a required tool is missing.
+
 ## 1.0.4
 
 - Highlight missing evidence and show the number of tools with reported outcomes. Reserve 100 and Strong for complete evidence, even with 499 of 500 outcomes verified.

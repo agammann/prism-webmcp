@@ -200,12 +200,8 @@ export function getSampleSnapshot(profile: ProfileKey): RunnerSnapshot {
 
 function normalize(value: string) {
   const name = value.trim().toLowerCase().normalize('NFC');
-  return name.replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').replace(/^_|_$/g, '') || name;
-}
-
-function findCapabilityTool(capability: Capability, tools: ToolSnapshot[]) {
-  const candidates = capability.candidates.map(normalize);
-  return tools.find((tool) => candidates.includes(normalize(tool.name))) ?? null;
+  // Fold common separators only. Symbols and emoji sequences are part of the name.
+  return name.replace(/[\s_./:\p{Pd}]+/gu, '_').replace(/^_|_$/g, '') || name;
 }
 
 function validSchema(tool: ToolSnapshot) {
@@ -217,9 +213,13 @@ export function evaluateSnapshot(profile: EvaluationProfile, snapshot: RunnerSna
   const hasProof = (tool: ToolSnapshot) => tool.annotations?.readOnlyHint === true
     ? tool.evidence?.readBackVerified === true
     : tool.annotations?.readOnlyHint === false && tool.evidence?.visibleStateChanged === true && tool.evidence?.readBackVerified === true;
+  // Keep snapshot order for aliases, but credit each tool at most once.
+  const available = tools.map(tool => ({ tool, key: normalize(tool.name) }));
   const journey: JourneyRow[] = profile.capabilities.map((capability) => {
-    const tool = findCapabilityTool(capability, tools);
-    if (!tool) return { job: capability.label, tool: null, state: 'fail', note: 'No matching tool name. Declare custom names if your implementation uses different names.' };
+    const candidates = capability.candidates.map(normalize);
+    const index = available.findIndex(entry => candidates.includes(entry.key));
+    if (index === -1) return { job: capability.label, tool: null, state: 'fail', note: 'No matching tool name. Declare custom names if your implementation uses different names.' };
+    const [{ tool }] = available.splice(index, 1);
     return { job: capability.label, tool: tool.name, state: hasProof(tool) ? 'pass' : 'warn', note: hasProof(tool)
       ? 'Name matches; the snapshot reports outcome evidence. Semantic correctness is not independently verified.'
       : 'Name matches, but outcome evidence or a read/write annotation is missing.' };
