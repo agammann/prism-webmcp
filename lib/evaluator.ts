@@ -199,7 +199,8 @@ export function getSampleSnapshot(profile: ProfileKey): RunnerSnapshot {
 }
 
 function normalize(value: string) {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const name = value.trim().toLowerCase().normalize('NFC');
+  return name.replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').replace(/^_|_$/g, '') || name;
 }
 
 function findCapabilityTool(capability: Capability, tools: ToolSnapshot[]) {

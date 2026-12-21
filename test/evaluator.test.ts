@@ -51,6 +51,11 @@ void test('custom contract keeps supplied names and empty draft stays empty', ()
   assert.deepEqual(makeCustomProfile('My task', 'read_x, read_x, write_x', 'Review').capabilities.map(c => c.candidates[0]), ['read_x', 'write_x']);
   assert.equal(makeCustomProfile('', '', '').capabilities.length, 0);
 });
+void test('distinct non-Latin tool names do not satisfy the same capability', () => {
+  const profile = makeCustomProfile('Read stock', 'read_在庫', 'Review changes');
+  const snapshot = parseSnapshot(JSON.stringify({ tools: [{ name: 'read_商品', description: 'Read product' }] }));
+  assert.equal(evaluateSnapshot(profile, snapshot).journey[0].state, 'fail');
+});
 void test('sample objects are isolated across callers', () => {
   const sample = getSampleSnapshot('editor'); sample.tools.length = 0;
   assert.equal(getSampleSnapshot('editor').tools.length, 4);

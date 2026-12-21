@@ -59,6 +59,11 @@ function findingTone(state: 'pass' | 'warn' | 'fail') {
 }
 
 const syntheticSample = getSampleSnapshot('commerce');
+const initialReportMeta = {
+  source: 'sample' as SourceMode, profile: 'commerce' as ProfileKey,
+  target: sampleTargets.commerce, contract: profiles.commerce, capturedAt: syntheticSample.capturedAt || '',
+  signature: JSON.stringify(['commerce', 'sample', sampleTargets.commerce, '', profiles.commerce]),
+};
 const syntheticJSON = JSON.stringify({
   ...syntheticSample,
   profile: 'commerce',
@@ -84,7 +89,7 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const [webmcpStatus, setWebmcpStatus] = useState('Checking browser support…');
-  const [reportMeta, setReportMeta] = useState({ source: 'sample' as SourceMode, profile: 'commerce' as ProfileKey, target: sampleTargets.commerce, contract: profiles.commerce, capturedAt: '', signature: JSON.stringify(['commerce', 'sample', sampleTargets.commerce, '', profiles.commerce]) });
+  const [reportMeta, setReportMeta] = useState(initialReportMeta);
   const [report, setReport] = useState<EvaluationReport>(() => evaluateSnapshot(profiles.commerce, getSampleSnapshot('commerce')));
   const [agentActivity, setAgentActivity] = useState<WebMCPActivity[]>([]);
 
@@ -104,11 +109,10 @@ export default function Home() {
     const approval = imported.contract?.approvalRule || profiles[nextProfile].approvalRule;
     const contract = nextProfile === 'custom' ? makeCustomProfile(intent, names, approval) : profiles[nextProfile];
     const target = imported.target || 'Unspecified target';
-    const text = JSON.stringify(imported, null, 2);
-    setProfile(nextProfile); setTargetUrl(target); setSourceMode('snapshot'); setSnapshotText(text);
+    setProfile(nextProfile); setTargetUrl(target); setSourceMode('snapshot'); setSnapshotText(raw);
     setCustomIntent(intent); setCustomTools(names); setCustomApproval(approval);
     setReport(evaluateSnapshot(contract, imported));
-    setReportMeta({ source: 'snapshot', profile: nextProfile, target, contract, capturedAt: imported.capturedAt || '', signature: JSON.stringify([nextProfile, 'snapshot', target, text, contract]) });
+    setReportMeta({ source: 'snapshot', profile: nextProfile, target, contract, capturedAt: imported.capturedAt || '', signature: JSON.stringify([nextProfile, 'snapshot', target, raw, contract]) });
     setImportNotice(`Imported ${imported.tools.length} ${imported.tools.length === 1 ? 'tool' : 'tools'}. Evidence is supplied by the snapshot and is not independently verified.`);
     setError(null);
   }, []);
@@ -146,7 +150,7 @@ export default function Home() {
     setProfile('commerce'); setTargetUrl(sampleTargets.commerce); setSourceMode('sample'); setSnapshotText('');
     setCustomIntent(profiles.custom.intent); setCustomTools('your_read_tool, your_write_tool'); setCustomApproval(profiles.custom.approvalRule);
     setReport(evaluateSnapshot(profiles.commerce, getSampleSnapshot('commerce')));
-    setReportMeta({ source: 'sample', profile: 'commerce', target: sampleTargets.commerce, contract: profiles.commerce, capturedAt: '', signature: JSON.stringify(['commerce', 'sample', sampleTargets.commerce, '', profiles.commerce]) });
+    setReportMeta(initialReportMeta);
     setError(null); setImportNotice(null);
   };
   const gaps = report.findings.filter(finding => finding.state !== 'pass');
