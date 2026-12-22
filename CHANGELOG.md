@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.6
+
+- Pasting a snapshot now applies the size limit to its UTF-8 bytes. The companion and source packages use the same release version.
+
 ## 1.0.5
 
 - Keep symbols distinct in tool names and count each observed tool toward at most one expected capability. This prevents a false Strong rating when a required tool is missing.
