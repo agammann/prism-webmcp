@@ -187,3 +187,21 @@ test('example puts missing proof before the score and clears it for a complete r
   await expect(scoreCard.getByText('4 of 4 outcomes evidenced', { exact: true })).toBeVisible();
   await expect(gaps).toHaveCount(0);
 });
+
+test('full fictional snapshot is editable and reruns with supplied schema and outcome changes', async ({page}) => {
+  await mockWebMCP(page); await page.goto('/');
+  await expect(page.getByText('Checking browser support…', {exact: true})).toHaveCount(0);
+  await page.getByRole('button', {name: 'Edit full fictional sample snapshot'}).click();
+  const field = page.getByLabel('Runner snapshot JSON');
+  const sample = JSON.parse(await field.inputValue());
+  expect(sample.tools).toHaveLength(4);
+  sample.tools[0].inputSchema.additionalProperties = true;
+  sample.tools[0].evidence.readBackVerified = false;
+  await field.fill(JSON.stringify(sample));
+  await expect(page.getByText('Setup changed. Run evaluation to refresh this report.')).toBeVisible();
+  await page.getByRole('button', {name: 'Evaluate runner snapshot', exact: true}).click();
+  const result = await call(page, 'get_latest_evaluation');
+  expect(result.source).toBe('snapshot'); expect(result.stale).toBe(false);
+  expect(result.journey.some(row => row.tool === sample.tools[0].name && row.state === 'warn')).toBe(true);
+  expect(result.outcomesEvidenced).toBe(2);
+});

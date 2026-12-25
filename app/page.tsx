@@ -287,6 +287,14 @@ export default function Home() {
 
               {sourceMode === 'sample' ? (
                 <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" className="basis-full text-left text-xs text-emerald-300 underline"
+                    onClick={() => {
+                      if (snapshotText && !window.confirm('Replace the current runner snapshot with this fictional sample?')) return;
+                      setSnapshotText(JSON.stringify({ ...getSampleSnapshot(profile), profile }, null, 2));
+                      setSourceMode('snapshot');
+                      setError(null);
+                      setImportNotice('Fictional sample copied for editing. Change a tool schema or outcome evidence, then evaluate. No site is scanned.');
+                    }}>Edit full fictional sample snapshot</button>
                   {evaluationProfile.capabilities.map((capability) => (
                     <code key={capability.id} className="rounded-md border border-white/8 bg-white/5 px-2 py-1 font-mono text-[10px] text-white/65">{capability.candidates[0]}</code>
                   ))}
