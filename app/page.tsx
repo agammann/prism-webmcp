@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ArrowRight from 'lucide-react/icons/arrow-right';
 import Braces from 'lucide-react/icons/braces';
 import Check from 'lucide-react/icons/check';
@@ -40,6 +40,7 @@ import {
 } from '@/lib/evaluator';
 
 type SourceMode = 'sample' | 'snapshot';
+type Replacement = 'full' | 'tiny';
 
 const sampleTargets: Record<ProfileKey, string> = {
   commerce: 'https://shop.example',
@@ -92,6 +93,14 @@ export default function Home() {
   const [reportMeta, setReportMeta] = useState(initialReportMeta);
   const [report, setReport] = useState<EvaluationReport>(() => evaluateSnapshot(profiles.commerce, getSampleSnapshot('commerce')));
   const [agentActivity, setAgentActivity] = useState<WebMCPActivity[]>([]);
+  const [pendingReplacement, setPendingReplacement] = useState<Replacement | null>(null);
+  const replacementDialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (!pendingReplacement || !replacementDialog.current || replacementDialog.current.open) return;
+    replacementDialog.current.showModal();
+    replacementDialog.current.querySelector('button')?.focus();
+  }, [pendingReplacement]);
 
   const evaluationProfile: EvaluationProfile = useMemo(
     () => profile === 'custom' ? makeCustomProfile(customIntent, customTools, customApproval) : profiles[profile],
@@ -145,6 +154,28 @@ export default function Home() {
     setProfile(nextProfile); setSourceMode(source); setTargetUrl(target); setReport(nextReport); setReportMeta(meta); setError(null); setImportNotice(null);
     return { ...nextReport, source, profile: nextProfile, target, contract, capturedAt: meta.capturedAt, stale: false };
   }, [profile, sourceMode, customIntent, customTools, customApproval, snapshotText, targetUrl]);
+
+  const applyFullSample = () => {
+    setSnapshotText(JSON.stringify({ ...getSampleSnapshot(profile), profile }, null, 2));
+    setSourceMode('snapshot');
+    setError(null);
+    setImportNotice('Fictional sample copied for editing. Change a tool schema or outcome evidence, then evaluate. No site is scanned.');
+  };
+
+  const closeReplacement = () => {
+    replacementDialog.current?.close();
+    setPendingReplacement(null);
+  };
+
+  const confirmReplacement = () => {
+    const replacement = pendingReplacement;
+    closeReplacement();
+    if (replacement === 'tiny') importSnapshot(syntheticJSON);
+    if (replacement === 'full') {
+      applyFullSample();
+      requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Runner snapshot JSON"]')?.focus());
+    }
+  };
 
   const resetEvaluation = () => {
     setProfile('commerce'); setTargetUrl(sampleTargets.commerce); setSourceMode('sample'); setSnapshotText('');
@@ -290,11 +321,8 @@ export default function Home() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button type="button" className="basis-full text-left text-xs text-emerald-300 underline"
                     onClick={() => {
-                      if (snapshotText && !window.confirm('Replace the current runner snapshot with this fictional sample?')) return;
-                      setSnapshotText(JSON.stringify({ ...getSampleSnapshot(profile), profile }, null, 2));
-                      setSourceMode('snapshot');
-                      setError(null);
-                      setImportNotice('Fictional sample copied for editing. Change a tool schema or outcome evidence, then evaluate. No site is scanned.');
+                      if (snapshotText) setPendingReplacement('full');
+                      else applyFullSample();
                     }}>Edit full fictional sample snapshot</button>
                   {evaluationProfile.capabilities.map((capability) => (
                     <code key={capability.id} className="rounded-md border border-white/8 bg-white/5 px-2 py-1 font-mono text-[10px] text-white/65">{capability.candidates[0]}</code>
@@ -309,9 +337,8 @@ export default function Home() {
                       const hasDraft = snapshotText || profile !== 'commerce' || targetUrl !== sampleTargets.commerce ||
                         customIntent !== profiles.custom.intent || customTools !== 'your_read_tool, your_write_tool' ||
                         customApproval !== profiles.custom.approvalRule || reportMeta.source === 'snapshot';
-                      if (hasDraft &&
-                        !window.confirm('Replace the current contract, snapshot and report with a synthetic example?')) return;
-                      importSnapshot(syntheticJSON);
+                      if (hasDraft) setPendingReplacement('tiny');
+                      else importSnapshot(syntheticJSON);
                     }}
                   >
                     Import a tiny synthetic snapshot (one read only tool)
@@ -551,6 +578,27 @@ export default function Home() {
           })}
         </div>
       </section>
+
+      <dialog
+        ref={replacementDialog}
+        aria-labelledby="replace-title"
+        aria-describedby="replace-description"
+        style={{ width: 'min(28rem, calc(100% - 2rem))' }}
+        className="m-auto rounded-xl border border-white/15 bg-[#101b16] p-5 text-white shadow-2xl backdrop:bg-black/70"
+        onCancel={(event) => { event.preventDefault(); closeReplacement(); }}
+      >
+        <h2 id="replace-title" className="text-lg font-semibold">Replace current work?</h2>
+        <p id="replace-description" className="mt-2 text-sm leading-6 text-white/75">
+          {pendingReplacement === 'tiny'
+            ? 'Replace the current contract, snapshot and report with a synthetic example?'
+            : 'Replace the current runner snapshot with this fictional sample?'}
+          {' '}This changes only the local draft. Cancel to keep your current work.
+        </p>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" className="border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white" onClick={closeReplacement}>Cancel</Button>
+          <Button type="button" className="bg-emerald-300 text-[#07110e] hover:bg-emerald-200" onClick={confirmReplacement}>Replace with fictional sample</Button>
+        </div>
+      </dialog>
 
       <footer className="border-t bg-card/50 px-5 py-6 text-center text-xs text-muted-foreground">Prism · Free and open source · <a className="underline" href="https://github.com/agammann/prism-webmcp">Source and setup guide</a></footer>
     </main>
