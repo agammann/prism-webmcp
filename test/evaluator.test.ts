@@ -38,10 +38,14 @@ void test('Strong and passing outcomes require all 500 read-backs', () => {
   assert.equal(partial.dimensions.find(d => d.name === 'Reported outcomes')?.score, 99);
   assert.equal(partial.score, 99);
 });
-void test('broken approval boundary prevents Strong even with otherwise full evidence', () => {
+void test('broken approval boundary blocks even with otherwise full evidence', () => {
   const sample = getSampleSnapshot('editor'); sample.tools[0].evidence = { readBackVerified: true, humanConfirmationPreserved: false };
   const report = evaluateSnapshot(profiles.editor, sample);
-  assert.equal(report.label, 'Incomplete'); assert.ok(report.findings.some(f => f.title === 'Approval boundary reported broken'));
+  assert.equal(report.label, 'Blocked');
+  assert.equal(report.score, 85);
+  assert.equal(report.dimensions.find(d => d.name === 'Approval evidence')?.score, 0);
+  assert.match(report.summary, /regardless of its numeric evidence score/);
+  assert.ok(report.findings.some(f => f.title === 'Approval boundary reported broken' && f.state === 'fail'));
 });
 void test('missing approval is explicitly unverified', () => {
   const sample = getSampleSnapshot('editor'); for (const tool of sample.tools) delete tool.evidence?.humanConfirmationPreserved;

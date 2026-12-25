@@ -153,6 +153,7 @@ export default function Home() {
     setReportMeta(initialReportMeta);
     setError(null); setImportNotice(null);
   };
+  const blocked = report.label === 'Blocked';
   const gaps = report.findings.filter(finding => finding.state !== 'pass');
   const weakTools = report.journey.filter(row => row.state === 'warn').map(row => row.tool);
   const latestReport = { ...report, source: reportMeta.source, profile: reportMeta.profile, target: reportMeta.target, contract: reportMeta.contract, capturedAt: reportMeta.capturedAt, stale };
@@ -374,6 +375,12 @@ export default function Home() {
           {stale && <output className="mt-3 font-medium text-amber-700">Setup changed. Run evaluation to refresh this report.</output>}
           <Button variant="outline" className="mt-3" onClick={downloadReport}>Download report JSON</Button>
         </div>
+        {blocked && (
+          <div role="alert" className="mb-4 rounded-xl border-2 border-rose-500 bg-rose-50 p-4 text-rose-950" data-testid="approval-blocked">
+            <p className="flex items-center gap-2 font-bold"><CircleAlert className="size-5 shrink-0" /> BLOCKED: Human approval boundary</p>
+            <p className="mt-2 text-sm">{report.summary}</p>
+          </div>
+        )}
         {gaps.length > 0 && (
           <section id="evidence-gaps" tabIndex={-1} aria-labelledby="evidence-gaps-title" className="mb-4 scroll-mt-20 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950 [overflow-wrap:anywhere]">
             <h3 id="evidence-gaps-title" className="flex items-center gap-2 font-semibold">
@@ -392,20 +399,20 @@ export default function Home() {
           </section>
         )}
         <div className="grid gap-4 xl:grid-cols-[290px_minmax(0,1.35fr)_minmax(340px,.9fr)]">
-          <article className="score-card rounded-2xl border bg-card p-5">
+          <article className={`score-card rounded-2xl border bg-card p-5 ${blocked ? 'border-rose-500' : ''}`}>
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">Evidence score</p>
                 <p className="mt-3 text-6xl font-semibold tracking-[-0.07em]">{report.score}</p>
               </div>
-              <Badge className={report.label === 'Strong' ? 'bg-emerald-100 text-emerald-800' : report.label === 'Incomplete' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}>{report.label}</Badge>
+              <Badge className={report.label === 'Strong' ? 'bg-emerald-100 text-emerald-800' : blocked ? 'bg-rose-800 text-white' : report.label === 'Incomplete' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}>{blocked ? 'BLOCKED' : report.label}</Badge>
             </div>
             <p className="mt-2 text-sm font-medium">
               {report.outcomesEvidenced} of {report.toolsFound} {report.toolsFound === 1 ? 'outcome' : 'outcomes'} evidenced
             </p>
-            <div className="mt-6 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-emerald-500 transition-[width] duration-500" style={{ width: `${report.score}%` }} /></div>
+            <div className="mt-6 h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full transition-[width] duration-500 ${blocked ? 'bg-rose-600' : 'bg-emerald-500'}`} style={{ width: `${report.score}%` }} /></div>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
-              {gaps.length ? 'A matching name and a successful call alone do not prove the intended task was completed.' : report.summary}
+              {blocked ? report.summary : gaps.length ? 'A matching name and a successful call alone do not prove the intended task was completed.' : report.summary}
               {gaps.length > 0 && weakTools.length > 0 && (
                 <a href="#evidence-gaps" className="mt-2 block w-fit font-medium text-primary underline underline-offset-4 [overflow-wrap:anywhere]">
                   See missing outcome evidence{weakTools.length === 1 && <> for <code>{weakTools[0]}</code></>}

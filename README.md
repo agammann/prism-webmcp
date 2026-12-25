@@ -68,7 +68,7 @@ Evidence flags must be actual booleans. Omit unobserved evidence; do not set it 
 | Runtime evidence | 10% | Discovery, top-level page, and lifecycle observations |
 | Approval evidence | 15% | A reported preserved human boundary, with no reported violations |
 
-Missing evidence earns no credit. Unknown annotations are counted separately from reads and writes. **Strong** requires every rubric condition, not just a high numeric score. Even a Strong report is only as trustworthy as its input: name matching is not semantic verification, schema shape is not full schema validation, and booleans are not independently checked by the dashboard.
+Missing evidence earns no credit. Unknown annotations are counted separately from reads and writes. **Strong** requires every rubric condition, not just a high numeric score. An explicitly broken human approval boundary is **Blocked** regardless of the numeric evidence score. Even a Strong report is only as trustworthy as its input: name matching is not semantic verification, schema shape is not full schema validation, and booleans are not independently checked by the dashboard.
 
 ## Use with an agent
 

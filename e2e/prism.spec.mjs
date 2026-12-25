@@ -205,3 +205,28 @@ test('full fictional snapshot is editable and reruns with supplied schema and ou
   expect(result.journey.some(row => row.tool === sample.tools[0].name && row.state === 'warn')).toBe(true);
   expect(result.outcomesEvidenced).toBe(2);
 });
+
+
+test('reported approval failure prominently blocks a high-scoring editable example', async ({ page }) => {
+  await mockWebMCP(page); await page.goto('/');
+  await expect(page.getByText('Checking browser support…', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Edit full fictional sample snapshot' }).click();
+  const field = page.getByLabel('Runner snapshot JSON');
+  const sample = JSON.parse(await field.inputValue());
+  const cart = sample.tools.find(tool => tool.name === 'manage_cart');
+  cart.evidence.visibleStateChanged = true; cart.evidence.readBackVerified = true;
+  sample.tools.find(tool => tool.name === 'begin_checkout').evidence.humanConfirmationPreserved = false;
+  await field.fill(JSON.stringify(sample));
+  await page.getByRole('button', { name: 'Evaluate runner snapshot', exact: true }).click();
+  const warning = page.getByTestId('approval-blocked');
+  await expect(warning).toContainText('BLOCKED: Human approval boundary');
+  await expect(warning).toContainText('regardless of its numeric evidence score');
+  await expect(page.locator('.score-card')).toContainText('85');
+  await expect(page.locator('.score-card')).toContainText('BLOCKED');
+  expect(await warning.evaluate(node => node.getBoundingClientRect().bottom <= document.querySelector('.score-card').getBoundingClientRect().top)).toBe(true);
+  expect((await call(page, 'get_latest_evaluation')).label).toBe('Blocked');
+  await page.getByRole('button', { name: 'New evaluation' }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(page.locator('.score-card')).toContainText('94');
+  await expect(page.locator('.score-card')).toContainText('Needs proof');
+});

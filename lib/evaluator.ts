@@ -65,7 +65,7 @@ export type JourneyRow = {
 
 export type EvaluationReport = {
   score: number;
-  label: 'Strong' | 'Needs proof' | 'Incomplete';
+  label: 'Strong' | 'Needs proof' | 'Incomplete' | 'Blocked';
   summary: string;
   toolsFound: number;
   outcomesEvidenced: number;
@@ -260,8 +260,8 @@ export function evaluateSnapshot(profile: EvaluationProfile, snapshot: RunnerSna
   if (!journey.length) findings.push({ state: 'warn', title: 'No expected tools', detail: 'Enter the expected tool names to measure name coverage.' });
   if (missing.length) findings.push({ state: 'fail', title: `${missing.length} expected capabilities missing`, detail: missing.map(row => row.job).join(', ') });
   return {
-    score: displayScore(score, complete), label: complete ? 'Strong' : missing.length || !tools.length || approvalFailed ? 'Incomplete' : 'Needs proof',
-    summary: complete ? 'All rubric signals are present in the supplied evidence. Independently verify the task outcome and approval boundary before relying on this result.' : 'Review the missing or unverified signals below. A matching name and a successful call alone do not prove the intended task was completed.',
+    score: displayScore(score, complete), label: approvalFailed ? 'Blocked' : complete ? 'Strong' : missing.length || !tools.length ? 'Incomplete' : 'Needs proof',
+    summary: approvalFailed ? 'A human approval boundary is reported broken. Do not rely on this result, regardless of its numeric evidence score.' : complete ? 'All rubric signals are present in the supplied evidence. Independently verify the task outcome and approval boundary before relying on this result.' : 'Review the missing or unverified signals below. A matching name and a successful call alone do not prove the intended task was completed.',
     toolsFound: tools.length, outcomesEvidenced, readTools: reads.length, writeTools: writes.length, unknownTools: unknown, journey, findings,
     dimensions: [
       { name: 'Name coverage', score: displayScore(coverage.percent, coverage.complete), explanation: '30% weight. Expected names or preset aliases present; not semantic task verification.' },
