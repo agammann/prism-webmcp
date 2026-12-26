@@ -18,6 +18,10 @@ No account or API key is needed. The dashboard evaluates JSON locally. It does n
 
 State lives in the open tab and is lost on reload or close. **New evaluation** clears the current draft and restores the Commerce example. No evaluation history is stored by Prism.
 
+Enter custom tool names separated by commas. If a name itself contains a comma, use a JSON array such as `["read,label", "save"]`. File and companion imports choose this format automatically when needed.
+
+The report’s `source` records the input mode. Editable examples use `"snapshot"` and keep `"synthetic": true` in the report while the snapshot retains `"collectionMethod": "synthetic"` under `runtime`. An unmarked snapshot is still unverified.
+
 ## Collect a snapshot
 
 [Install and use the companion](extension/README.md) on a page you are developing or authorized to test. It requires the browser to expose `document.modelContext.getTools()` and `executeTool()`; the dashboard itself works without WebMCP support.

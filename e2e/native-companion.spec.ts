@@ -171,7 +171,15 @@ test('the actual toolbar popup discovers tools and completes a confirmed native 
     const tabs = await cdp.send('Target.getTargets', { filter: [{ type: 'tab', exclude: false }] });
     const actions = cdp as unknown as { send(method: 'Extensions.triggerAction', input: { id: string; targetId: string }): Promise<void> };
     await actions.send('Extensions.triggerAction', { id, targetId: tabs.targetInfos.find(info => info.url === target.url())!.targetId });
-    const toolbar = (await cdp.send('Target.getTargets')).targetInfos.find(info => info.type === 'other' && !before.has(info.targetId))!;
+    // Chrome can reclassify the action popup from "other" to "page" as it loads.
+    let matches: typeof tabs.targetInfos = [];
+    await expect.poll(async () => {
+      matches = (await cdp.send('Target.getTargets')).targetInfos.filter(info =>
+        !before.has(info.targetId) && (info.type === 'other' || info.type === 'page') &&
+        info.url === `chrome-extension://${id}/popup.html`);
+      return matches;
+    }).toHaveLength(1);
+    const [toolbar] = matches;
     expect(toolbar).toBeDefined();
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId: toolbar.targetId, flatten: false });
     type Reply = { result: { value: unknown }; exceptionDetails?: unknown };

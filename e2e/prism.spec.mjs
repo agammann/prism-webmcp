@@ -67,6 +67,28 @@ test('import preserves custom contract and changing profile keeps JSON and marks
   expect((await call(page, 'get_latest_evaluation')).source).toBe('snapshot');
   expect(errors).toEqual([]);
 });
+test('a comma in an imported tool name stays part of one capability', async ({ page }) => {
+  await mockWebMCP(page); await page.goto('/');
+  await expect(page.getByText('Checking browser support…', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Runner snapshot', exact: true }).click();
+  const name = 'read,label';
+  const raw = JSON.stringify({
+    ...snapshot, contract: { ...snapshot.contract, expectedTools: [name] },
+    tools: [{ ...snapshot.tools[0], name }],
+  });
+  await page.getByLabel('Import snapshot file').setInputFiles({
+    name: 'comma.json', mimeType: 'application/json', buffer: Buffer.from(raw),
+  });
+  await expect(page.locator('#custom-tools')).toHaveValue(JSON.stringify([name]));
+  expect((await call(page, 'get_evaluation_context')).expectedCapabilities).toEqual([name]);
+  const report = await call(page, 'get_latest_evaluation');
+  expect(report.journey).toMatchObject([{ job: name, tool: name, state: 'pass' }]);
+  expect(report.synthetic).toBe(false);
+  await page.locator('#profile').selectOption('editor');
+  await page.locator('#profile').selectOption('custom');
+  expect((await call(page, 'evaluate_current_snapshot')).journey).toEqual(report.journey);
+  await expect(page.getByLabel('Runner snapshot JSON')).toHaveValue(raw);
+});
 test('an explicitly empty expected list does not turn observed tools into requirements', async ({ page }) => {
   await mockWebMCP(page); await page.goto('/');
   await expect(page.getByText('Checking browser support…', { exact: true })).toHaveCount(0);
@@ -182,6 +204,11 @@ test('first run imports one synthetic tool and protects edits', async ({ page })
   await expect(draft).toHaveValue(bytes.toString());
   await page.getByRole('button', { name: 'Evaluate runner snapshot' }).click();
   await expect(page.getByTestId('report-context')).toContainText('https://synthetic.example');
+  await expect(page.getByText('Example evaluation · synthetic evidence')).toBeVisible();
+  const report = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download report JSON' }).click();
+  const exported = JSON.parse(await readFile(await (await report).path(), 'utf8'));
+  expect(exported).toMatchObject({ source: 'snapshot', synthetic: true, stale: false });
 });
 
 test('example puts missing proof before the score and clears it for a complete report', async ({ page }) => {
@@ -221,6 +248,8 @@ test('full fictional snapshot is editable and reruns with supplied schema and ou
   await page.getByRole('button', {name: 'Evaluate runner snapshot', exact: true}).click();
   const result = await call(page, 'get_latest_evaluation');
   expect(result.source).toBe('snapshot'); expect(result.stale).toBe(false);
+  expect(result.synthetic).toBe(true);
+  await expect(page.getByText('Example evaluation · synthetic evidence')).toBeVisible();
   expect(result.journey.some(row => row.tool === sample.tools[0].name && row.state === 'warn')).toBe(true);
   expect(result.outcomesEvidenced).toBe(2);
 });
