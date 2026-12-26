@@ -31,7 +31,14 @@ test.beforeEach(async ({ page }) => { await page.goto('/'); await ready(page); }
 test('native discovery exposes five titled contracts and reads the visible report', async ({ page, browser }) => {
   console.log(`Native WebMCP browser: ${browser.version()}`);
   expect(await page.evaluate(() => document.modelContext?.registerTool.toString())).toContain('[native code]');
-  const tools = await page.evaluate(async () => (document.modelContext as unknown as NativeContext).getTools());
+  // Native tool and annotation getters may live on the prototype, outside Playwright's serialization.
+  const tools = await page.evaluate(async () => {
+    const tools = await (document.modelContext as unknown as NativeContext).getTools();
+    return tools.map(({ name, title, inputSchema, annotations }) => ({
+      name, title, inputSchema,
+      annotations: { readOnlyHint: annotations.readOnlyHint, untrustedContentHint: annotations.untrustedContentHint },
+    }));
+  });
   for (const tool of tools) {
     expect(tool.title.trim()).not.toBe('');
     const schema = typeof tool.inputSchema === 'string' ? JSON.parse(tool.inputSchema) : tool.inputSchema;

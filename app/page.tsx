@@ -30,6 +30,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea';
 import {
   evaluateSnapshot,
+  formatToolNames,
   getSampleSnapshot,
   makeCustomProfile,
   parseSnapshot,
@@ -61,7 +62,7 @@ function findingTone(state: 'pass' | 'warn' | 'fail') {
 
 const syntheticSample = getSampleSnapshot('commerce');
 const initialReportMeta = {
-  source: 'sample' as SourceMode, profile: 'commerce' as ProfileKey,
+  source: 'sample' as SourceMode, synthetic: true, profile: 'commerce' as ProfileKey,
   target: sampleTargets.commerce, contract: profiles.commerce, capturedAt: syntheticSample.capturedAt || '',
   signature: JSON.stringify(['commerce', 'sample', sampleTargets.commerce, '', profiles.commerce]),
 };
@@ -114,15 +115,17 @@ export default function Home() {
     const imported = parseSnapshot(raw);
     const nextProfile = imported.contract || !imported.profile ? 'custom' : imported.profile;
     const intent = imported.contract?.intent || profiles[nextProfile].intent;
-    const names = imported.contract?.expectedTools?.join(', ') ?? imported.tools.map(tool => tool.name).join(', ');
+    const names = formatToolNames(imported.contract?.expectedTools ?? imported.tools.map(tool => tool.name));
     const approval = imported.contract?.approvalRule || profiles[nextProfile].approvalRule;
     const contract = nextProfile === 'custom' ? makeCustomProfile(intent, names, approval) : profiles[nextProfile];
     const target = imported.target || 'Unspecified target';
     setProfile(nextProfile); setTargetUrl(target); setSourceMode('snapshot'); setSnapshotText(raw);
     setCustomIntent(intent); setCustomTools(names); setCustomApproval(approval);
     setReport(evaluateSnapshot(contract, imported));
-    setReportMeta({ source: 'snapshot', profile: nextProfile, target, contract, capturedAt: imported.capturedAt || '', signature: JSON.stringify([nextProfile, 'snapshot', target, raw, contract]) });
-    setImportNotice(`Imported ${imported.tools.length} ${imported.tools.length === 1 ? 'tool' : 'tools'}. Evidence is supplied by the snapshot and is not independently verified.`);
+    const synthetic = imported.runtime?.collectionMethod === 'synthetic';
+    setReportMeta({ source: 'snapshot', synthetic, profile: nextProfile, target, contract, capturedAt: imported.capturedAt || '', signature: JSON.stringify([nextProfile, 'snapshot', target, raw, contract]) });
+    setImportNotice(synthetic ? 'Imported a fictional snapshot with synthetic evidence.' :
+      `Imported ${imported.tools.length} ${imported.tools.length === 1 ? 'tool' : 'tools'}. Evidence is supplied by the snapshot and is not independently verified.`);
     setError(null);
   }, []);
 
@@ -150,9 +153,10 @@ export default function Home() {
     const snapshot = source === 'sample' ? getSampleSnapshot(nextProfile) : parseSnapshot(snapshotText);
     const target = source === 'sample' ? snapshot.target || sampleTargets[nextProfile] : snapshot.target || targetUrl;
     const nextReport = evaluateSnapshot(contract, snapshot);
-    const meta = { source, profile: nextProfile, target, contract, capturedAt: snapshot.capturedAt || '', signature: JSON.stringify([nextProfile, source, target, snapshotText, contract]) };
+    const synthetic = snapshot.runtime?.collectionMethod === 'synthetic';
+    const meta = { source, synthetic, profile: nextProfile, target, contract, capturedAt: snapshot.capturedAt || '', signature: JSON.stringify([nextProfile, source, target, snapshotText, contract]) };
     setProfile(nextProfile); setSourceMode(source); setTargetUrl(target); setReport(nextReport); setReportMeta(meta); setError(null); setImportNotice(null);
-    return { ...nextReport, source, profile: nextProfile, target, contract, capturedAt: meta.capturedAt, stale: false };
+    return { ...nextReport, source, synthetic, profile: nextProfile, target, contract, capturedAt: meta.capturedAt, stale: false };
   }, [profile, sourceMode, customIntent, customTools, customApproval, snapshotText, targetUrl]);
 
   const applyFullSample = () => {
@@ -187,7 +191,7 @@ export default function Home() {
   const blocked = report.label === 'Blocked';
   const gaps = report.findings.filter(finding => finding.state !== 'pass');
   const weakTools = report.journey.filter(row => row.state === 'warn').map(row => row.tool);
-  const latestReport = { ...report, source: reportMeta.source, profile: reportMeta.profile, target: reportMeta.target, contract: reportMeta.contract, capturedAt: reportMeta.capturedAt, stale };
+  const latestReport = { ...report, source: reportMeta.source, synthetic: reportMeta.synthetic, profile: reportMeta.profile, target: reportMeta.target, contract: reportMeta.contract, capturedAt: reportMeta.capturedAt, stale };
   const downloadReport = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify({ reportVersion: 1, ...latestReport, limitation: 'Rubric over supplied evidence; no independent task or approval verification.' }, null, 2)], { type: 'application/json' }));
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'prism-report.json'; anchor.click();
@@ -288,7 +292,7 @@ export default function Home() {
                 <div className="mb-3 flex items-center gap-2 text-xs font-medium text-emerald-100"><Sparkles className="size-3.5" /> Custom evaluation contract</div>
                 <label className="text-[11px] text-white/65" htmlFor="custom-intent">The job to be done</label>
                 <Textarea id="custom-intent" value={customIntent} onChange={(event) => setCustomIntent(event.target.value)} className="mt-1 min-h-16 border-white/10 bg-black/15 text-xs text-white" />
-                <label className="mt-3 block text-[11px] text-white/65" htmlFor="custom-tools">Expected tool names, comma separated</label>
+                <label className="mt-3 block text-[11px] text-white/65" htmlFor="custom-tools">Expected tool names, comma separated or a JSON array</label>
                 <Input id="custom-tools" value={customTools} onChange={(event) => setCustomTools(event.target.value)} className="mt-1 border-white/10 bg-black/15 text-xs text-white" />
                 <label className="mt-3 block text-[11px] text-white/65" htmlFor="custom-approval">What must remain human-approved?</label>
                 <Input id="custom-approval" value={customApproval} onChange={(event) => setCustomApproval(event.target.value)} className="mt-1 border-white/10 bg-black/15 text-xs text-white" />
@@ -387,7 +391,7 @@ export default function Home() {
       <section id="report" tabIndex={-1} aria-labelledby="report-title" className="mx-auto max-w-[1500px] scroll-mt-20 px-5 py-8 lg:px-8 lg:py-10">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground"><Gauge className="size-4" /> {reportMeta.source === 'sample' ? 'Example evaluation · synthetic evidence' : 'Snapshot evaluation · supplied evidence'}</div>
+            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground"><Gauge className="size-4" /> {reportMeta.synthetic ? 'Example evaluation · synthetic evidence' : 'Snapshot evaluation · supplied evidence'}</div>
             <h2 id="report-title" className="mt-2 text-2xl font-semibold tracking-[-0.035em]">Evaluation report</h2>
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className="size-2 rounded-full bg-emerald-400" /> Report contract: {reportMeta.contract.label}</div>

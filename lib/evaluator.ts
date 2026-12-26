@@ -188,14 +188,16 @@ export function getSampleSnapshot(profile: ProfileKey): RunnerSnapshot {
   if (profile === 'custom') {
     return {
       target: 'https://your-site.example',
-      runtime: { imperative: true, topLevelPage: true, lifecycleCleanup: true },
+      runtime: { imperative: true, topLevelPage: true, lifecycleCleanup: true, collectionMethod: 'synthetic' },
       tools: [
         { name: 'your_read_tool', description: 'Read the current task context from the visible page.', inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true }, evidence: { readBackVerified: true } },
         { name: 'your_write_tool', description: 'Update the visible task state and return the state revision.', inputSchema: { type: 'object', properties: { value: { type: 'string' } }, required: ['value'], additionalProperties: false }, annotations: { readOnlyHint: false }, evidence: { visibleStateChanged: true, readBackVerified: true } },
       ],
     };
   }
-  return structuredClone(sampleTools[profile]);
+  const sample = structuredClone(sampleTools[profile]);
+  sample.runtime = { ...sample.runtime, collectionMethod: 'synthetic' };
+  return sample;
 }
 
 function normalize(value: string) {
@@ -315,8 +317,25 @@ export function parseSnapshot(value: string): RunnerSnapshot {
   return snapshot as RunnerSnapshot;
 }
 
+export function formatToolNames(names: string[]) {
+  // A comma inside a tool name is significant. Preserve it across imports and edits.
+  return names.some(name => /[,\r\n]/.test(name) || name.trimStart().startsWith('['))
+    ? JSON.stringify(names) : names.join(', ');
+}
+
+function parseToolNames(text: string): string[] {
+  if (!/^\s*\[\s*["\]]/.test(text)) return text.split(',');
+  try {
+    const names: unknown = JSON.parse(text);
+    return Array.isArray(names) && names.every(name => typeof name === 'string' && name.trim()) ? names : [];
+  } catch {
+    // An unfinished array must not turn into a list of unrelated capabilities.
+    return [];
+  }
+}
+
 export function makeCustomProfile(intent: string, expectedNames: string, approvalRule: string): EvaluationProfile {
-  const names = [...new Set(expectedNames.split(',').map(name => name.trim()).filter(Boolean))];
+  const names = [...new Set(parseToolNames(expectedNames).map(name => name.trim()).filter(Boolean))];
   return {
     label: 'Custom contract', intent: intent.trim(), approvalRule: approvalRule.trim(),
     capabilities: names.map((name, index) => ({ id: `custom-${index}`, label: name, description: `Expected tool: ${name}`, candidates: [name] })),
