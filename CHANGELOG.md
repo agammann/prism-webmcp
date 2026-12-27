@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.7
+
+- Edit a fictional snapshot, preserve imported tool names and distinguish synthetic reports.
+
 ## 1.0.6
 
 - Pasting a snapshot now applies the size limit to its UTF-8 bytes. The companion and source packages use the same release version.
